@@ -1,0 +1,68 @@
+<?php
+/**
+ * A real UpdraftPlus backup to an FTP server: wp eval-file real-backup.php <host:port> <password> <expected>
+ * "expected" is "push" or "silent". Proves the hook against the installed UpdraftPlus.
+ */
+
+list( $host, $password, $expected ) = $args;
+
+global $updraftplus;
+
+require_once ABSPATH . 'wp-admin/includes/admin.php';
+
+update_option( 'updraft_service', array( 'ftp' ) );
+update_option(
+	'updraft_ftp',
+	array(
+		'version'  => 1,
+		'settings' => array(
+			's-ci' => array(
+				'host'             => $host,
+				'user'             => 'ci',
+				'pass'             => $password,
+				'path'             => '',
+				'passive'          => 1,
+				'instance_enabled' => 1,
+			),
+		),
+	)
+);
+
+call_user_func( 'KestnerIT\\BackupHeartbeat\\register_settings' );
+update_option(
+	'kestner_backup_heartbeat_settings',
+	array(
+		'db_url'    => 'https://monitor.example.com/api/push/db',
+		'files_url' => 'https://monitor.example.com/api/push/files',
+		'bind'      => '1',
+	)
+);
+delete_option( 'kbh_test_pushes' );
+
+$updraftplus->boot_backup( false, true );
+
+// Give a failed upload its retries: run the resumptions UpdraftPlus scheduled.
+for ( $i = 0; $i < 4; $i++ ) {
+	$events = array();
+	foreach ( (array) _get_cron_array() as $time => $hooks ) {
+		if ( isset( $hooks['updraft_backup_resume'] ) ) {
+			foreach ( $hooks['updraft_backup_resume'] as $event ) {
+				$events[] = array( $time, $event['args'] );
+			}
+		}
+	}
+	foreach ( $events as $event ) {
+		wp_unschedule_event( $event[0], 'updraft_backup_resume', $event[1] );
+		do_action_ref_array( 'updraft_backup_resume', $event[1] );
+	}
+}
+
+$pushes = (array) get_option( 'kbh_test_pushes', array() );
+$pushes = array_values( array_unique( $pushes ) );
+WP_CLI::log( 'UpdraftPlus ' . $updraftplus->version . ', pushes: ' . count( $pushes ) );
+
+$wanted = 'push' === $expected ? array( 'https://monitor.example.com/api/push/db' ) : array();
+if ( $wanted !== $pushes ) {
+	WP_CLI::error( "expected $expected" );
+}
+WP_CLI::success( "real backup: $expected" );

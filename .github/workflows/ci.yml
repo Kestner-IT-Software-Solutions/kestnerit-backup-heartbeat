@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  # Weekly run against the newest WordPress and the newest free UpdraftPlus.
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.3"
+          coverage: none
+      - name: Coding standards and PHP compatibility
+        run: |
+          composer install --no-interaction --no-progress
+          vendor/bin/phpcs
+      - name: Build
+        run: scripts/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-zip
+          path: dist/*.zip
+          if-no-files-found: error
+
+  plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: scripts/build.sh
+      - uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
+        with:
+          build-dir: ./dist/kestner-backup-heartbeat
+          # This plugin is not on wordpress.org and brings its own update check.
+          exclude-checks: plugin_updater
+
+  wordpress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Build
+        run: scripts/build.sh
+      - name: Start WordPress with the built plugin and the newest UpdraftPlus
+        run: |
+          npm install --global @wordpress/env@12.4.1
+          cat > .wp-env.json <<'JSON'
+          {
+            "core": null,
+            "plugins": [
+              "https://downloads.wordpress.org/plugin/updraftplus.zip",
+              "./dist/kestner-backup-heartbeat"
+            ],
+            "mappings": {
+              "wp-content/kbh-tests": "./tests",
+              "wp-content/mu-plugins/kbh-capture.php": "./tests/capture.php"
+            }
+          }
+          JSON
+          wp-env start
+      - name: Behaviour
+        run: wp-env run cli wp eval-file wp-content/kbh-tests/behaviour.php
+      - name: Real backup, successful and failed upload
+        run: |
+          pip install --quiet pyftpdlib==2.0.1
+          mkdir -p /tmp/ftp && chmod 777 /tmp/ftp
+          gateway=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker ps --filter name=cli --format '{{.ID}}' | grep -v tests | head -1)")
+          [ -n "$gateway" ] || gateway=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker ps --filter name=wordpress --format '{{.ID}}' | head -1)")
+          python -m pyftpdlib --interface 0.0.0.0 --port 2121 --write --username ci --password ci-only --directory /tmp/ftp > /tmp/ftp.log 2>&1 &
+          sleep 2
+          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" ci-only push
+          ls -l /tmp/ftp
+          test -n "$(find /tmp/ftp -name '*-db*' -type f)"
+          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" wrong-password silent
+      - name: FTP server log
+        if: failure()
+        run: tail -n 60 /tmp/ftp.log || true
+      - name: Uninstall removes the stored options
+        run: |
+          wp-env run cli wp plugin uninstall kestner-backup-heartbeat --deactivate
+          for option in kestner_backup_heartbeat_settings kestner_backup_heartbeat_status; do
+            if wp-env run cli wp option get "$option"; then
+              echo "::error::$option is still stored"
+              exit 1
+            fi
+          done
+
+  # A weekly run that fails or no longer happens must be noticed.
+  weekly-heartbeat:
+    if: always() && github.event_name == 'schedule'
+    needs: [lint, plugin-check, wordpress]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report to the monitoring
+        env:
+          PUSH_URL: ${{ secrets.WEEKLY_TEST_PUSH_URL }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [ -z "$PUSH_URL" ]; then
+            echo "::warning::WEEKLY_TEST_PUSH_URL is not set"
+            exit 0
+          fi
+          status=up
+          [ "$FAILED" = "true" ] && status=down
+          curl --silent --show-error --fail --max-time 30 --output /dev/null "${PUSH_URL%%\?*}?status=$status&msg=weekly-test"

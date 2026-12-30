@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Tag must be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Build
+        run: |
+          version=$(scripts/build.sh)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, plugin version $version"; exit 1; }
+          readme=kestner-backup-heartbeat/readme.txt
+          field() { sed -n "s/^$1: *//p" "$readme" | tr -d '[:space:]'; }
+          jq -n \
+            --arg version "$version" \
+            --arg package "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/kestner-backup-heartbeat-$version.zip" \
+            --arg requires "$(field 'Requires at least')" \
+            --arg requires_php "$(field 'Requires PHP')" \
+            --arg tested "$(field 'Tested up to')" \
+            '{version: $version, package: $package, requires: $requires, requires_php: $requires_php, tested: $tested}' > dist/update.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/update.json --verify-tag --title "$GITHUB_REF_NAME" --notes "Changes are listed in readme.txt."

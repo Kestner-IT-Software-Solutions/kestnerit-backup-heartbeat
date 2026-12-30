@@ -77,7 +77,6 @@ $run = function ( $parts, $job = array(), $success = 1 ) use ( $fake, $ns, &$all
 $option = 'kestner_backup_heartbeat_settings';
 $db     = 'https://monitor.example.com/api/push/db-secret?status=up&msg=OK&ping=';
 $files  = 'https://monitor.example.com/api/push/files-secret?status=up&msg=OK&ping=';
-$home   = get_option( 'home' );
 $save   = function ( $input ) use ( $option ) {
 	update_option( $option, $input );
 	return get_option( $option );
@@ -119,7 +118,11 @@ $notices = call_user_func( $ns . 'notices', call_user_func( $ns . 'settings' ), 
 $check( 'a refused heartbeat is shown', false !== strpos( wp_json_encode( $notices ), 'did not accept' ) );
 $GLOBALS['kbh_code'] = 200;
 
-update_option( 'home', 'https://staging.example.com' );
+// Through a filter: the address can be fixed by a constant, as it is in wp-env.
+$copy = function () {
+	return 'https://staging.example.com';
+};
+add_filter( 'option_home', $copy, 100 );
 $check( 'a copy with another address sends nothing', array() === $run( array( 'db', 'plugins' ) ) );
 $notices = call_user_func( $ns . 'notices', call_user_func( $ns . 'settings' ), array() );
 $check( 'the copy is named on the page', false !== strpos( wp_json_encode( $notices ), 'another website address' ) );
@@ -128,7 +131,7 @@ $check( 'saving nothing on a copy does not bind it', array() === $run( array( 'd
 $other  = 'https://monitor.example.com/api/push/copy-secret';
 $stored = $save( array( 'db_url' => $other ) );
 $check( 'a new URL on a copy drops the other stored URL', $other === $stored['db_url'] && '' === $stored['files_url'] );
-update_option( 'home', $home );
+remove_filter( 'option_home', $copy, 100 );
 $check( 'the original address no longer matches', array() === $run( array( 'db' ) ) );
 $stored = $save( array( 'bind' => '1' ) );
 $check( 'confirming binds the current address', array( $other ) === $run( array( 'db' ) ) );

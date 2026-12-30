@@ -39,11 +39,13 @@ update_option(
 );
 delete_option( 'kbh_test_pushes' );
 
-UpdraftPlus_Options::update_updraft_option( 'updraft_debug_mode', 1 );
-$started = $updraftplus->boot_backup( false, true );
+// Let UpdraftPlus schedule retries outside of cron, so that a failed upload is tried again.
+define( 'UPDRAFTPLUS_FOLLOWUPS_ALLOWED', true );
+
+// Integers, as for "Backup Now": booleans would mean a scheduled run.
+$updraftplus->boot_backup( 0, 1 );
 
 $dir = $updraftplus->backups_dir_location();
-WP_CLI::log( 'start returned ' . wp_json_encode( $started ) . ', backup folder writable: ' . ( wp_is_writable( $dir ) ? 'yes' : 'no' ) . ', logs: ' . count( (array) glob( $dir . '/log.*.txt' ) ) );
 
 // Give a failed upload its retries: run the resumptions UpdraftPlus scheduled.
 for ( $i = 0; $i < 4; $i++ ) {
@@ -72,11 +74,6 @@ if ( $wanted !== $pushes ) {
 	foreach ( array_slice( (array) $logs, -1 ) as $log ) {
 		WP_CLI::log( implode( '', array_slice( file( $log ), -60 ) ) );
 	}
-	WP_CLI::log( 'DIAG logfile=' . wp_json_encode( basename( (string) $updraftplus->logfile_name ) ) . ' exists=' . ( is_file( (string) $updraftplus->logfile_name ) ? 'yes' : 'no' ) );
-	WP_CLI::log( 'DIAG errors=' . wp_json_encode( $updraftplus->errors ) );
-	WP_CLI::log( 'DIAG files=' . wp_json_encode( array_map( 'basename', (array) glob( $dir . '/*' ) ) ) );
-	WP_CLI::log( 'DIAG cron=' . wp_json_encode( array_map( 'array_keys', (array) _get_cron_array() ) ) );
-	WP_CLI::log( 'DIAG job=' . wp_json_encode( $updraftplus->jobdata_getarray( $updraftplus->nonce ) ) );
 	WP_CLI::error( "expected $expected" );
 }
 WP_CLI::success( "real backup: $expected" );

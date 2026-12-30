@@ -165,6 +165,22 @@ $stored = $save( array( 'db_url' => $other ) );
 $check( 'a new URL on a copy drops the other stored URL', $other === $stored['db_url'] && '' === $stored['files_url'] );
 $check( 'and the page says so', false !== strpos( wp_json_encode( get_settings_errors( $option ) ), 'was removed' ) );
 remove_filter( 'option_home', $copy, 100 );
+// Back on the first address the settings now belong to the copy, so this is a move again.
+$stored = $save(
+	array(
+		'db_url'    => $other,
+		'files_url' => $files,
+	)
+);
+$check( 'a re-typed URL is kept next to a new one', $other === $stored['db_url'] && $files === $stored['files_url'] );
+add_filter( 'option_home', $copy, 100 );
+$stored = $save(
+	array(
+		'remove_files' => '1',
+		'bind'         => '1',
+	)
+);
+remove_filter( 'option_home', $copy, 100 );
 $check( 'the original address no longer matches', array() === $run( array( 'db' ) ) );
 $stored = $save( array( 'bind' => '1' ) );
 $check( 'confirming binds the current address', array( $other ) === $run( array( 'db' ) ) );

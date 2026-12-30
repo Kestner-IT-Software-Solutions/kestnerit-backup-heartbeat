@@ -82,7 +82,8 @@ A heartbeat is sent only when all of this holds:
   Published releases cannot be changed. WordPress never installs them
   automatically; other tools still can, so keep this plugin out of the automatic
   updates of MainWP or `wp plugin update --all` jobs.
-- The update check asks GitHub and does not send the website address.
+- The update check asks GitHub and does not send the website address. Downloading
+  an update does, as WordPress does with any download.
 - Report a vulnerability through [private reporting](SECURITY.md), not in an
   issue.
 

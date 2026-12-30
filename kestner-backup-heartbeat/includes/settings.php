@@ -49,6 +49,10 @@ function add_settings_page() {
  * @return string[]
  */
 function action_links( $links ) {
+	if ( ! is_main_site() ) {
+		return $links;
+	}
+
 	$link = sprintf(
 		'<a href="%1$s">%2$s</a>',
 		esc_url( admin_url( 'options-general.php?page=' . SLUG ) ),
@@ -131,6 +135,7 @@ function sanitize( $input ) {
 	$old       = settings();
 	$new       = $old;
 	$entered   = array();
+	$retyped   = array();
 	$confirmed = ! empty( $input['bind'] );
 	$moved     = '' !== $old['site'] && current_site() !== $old['site'];
 
@@ -155,16 +160,23 @@ function sanitize( $input ) {
 
 		if ( $url !== $old[ $key ] ) {
 			$entered[] = $kind;
-		} elseif ( $moved && ! $confirmed ) {
-			/* translators: %s: "Database" or "Files". */
-			saving_notice( $kind, __( '%s: this URL is already stored. To use it for this address, the box below has to be ticked.', 'kestner-backup-heartbeat' ) );
+		} else {
+			$retyped[] = $kind;
 		}
 		$new[ $key ] = $url;
 	}
 
-	// The stored URLs belong to another address (copy or move): keep only what was just entered.
+	// Typing only what is stored already does not move the settings to this address.
+	if ( $moved && ! $confirmed && ! $entered ) {
+		foreach ( $retyped as $kind ) {
+			/* translators: %s: "Database" or "Files". */
+			saving_notice( $kind, __( '%s: this URL is already stored. To use it for this address, the box below has to be ticked.', 'kestner-backup-heartbeat' ) );
+		}
+	}
+
+	// The stored URLs belong to another address (copy or move): keep only what was just typed.
 	if ( $entered && ! $confirmed && $moved ) {
-		foreach ( array_diff( array( 'db', 'files' ), $entered ) as $kind ) {
+		foreach ( array_diff( array( 'db', 'files' ), $entered, $retyped ) as $kind ) {
 			if ( '' !== $new[ $kind . '_url' ] ) {
 				/* translators: %s: "Database" or "Files". */
 				saving_notice( $kind, __( '%s: the URL stored for the other website address was removed.', 'kestner-backup-heartbeat' ), 'warning' );

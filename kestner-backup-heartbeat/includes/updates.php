@@ -117,6 +117,8 @@ function plugin_information( $result, $action, $args ) {
 		'version'  => $release ? $release['version'] : get_file_data( PLUGIN_FILE, array( 'version' => 'Version' ) )['version'],
 		'author'   => 'Kestner.IT',
 		'homepage' => $home,
+		// Not from wordpress.org, so no link to a page there.
+		'external' => true,
 		'sections' => array(
 			'description' => sprintf(
 				'<p>%1$s <a href="%2$s">%2$s</a></p>',

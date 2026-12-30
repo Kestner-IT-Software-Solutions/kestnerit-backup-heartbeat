@@ -141,11 +141,10 @@ remove_filter( 'pre_http_request', $throws, 20 );
 
 // Written past the settings page, as a tool could do it.
 $sanitizers = 'sanitize_option_' . $option;
-$kept       = $GLOBALS['wp_filter'][ $sanitizers ];
-remove_all_filters( $sanitizers );
+remove_filter( $sanitizers, $ns . 'sanitize' );
 update_option( $option, array_merge( get_option( $option ), array( 'db_url' => 'http://monitor.example.com/api/push/db-secret' ) ) );
 $check( 'a stored http URL is not called', array() === $run( array( 'db' ) ) );
-$GLOBALS['wp_filter'][ $sanitizers ] = $kept;
+add_filter( $sanitizers, $ns . 'sanitize' );
 $save( array( 'db_url' => $db ) );
 
 // Through a filter: the address can be fixed by a constant, as it is in wp-env.

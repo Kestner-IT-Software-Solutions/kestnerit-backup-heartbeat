@@ -98,10 +98,10 @@ function saving_notice( $kind, $text, $type = 'error' ) {
 /**
  * The last heartbeat of a URL says nothing about the URL that replaced it.
  *
- * @param mixed $old Settings before the save.
- * @param mixed $new Settings after the save.
+ * @param mixed $before Settings before the save.
+ * @param mixed $after  Settings after the save.
  */
-function forget_status( $old, $new ) {
+function forget_status( $before, $after ) {
 	$status = get_option( STATUS, array() );
 	if ( ! is_array( $status ) || ! $status ) {
 		return;
@@ -109,7 +109,7 @@ function forget_status( $old, $new ) {
 
 	foreach ( array( 'db', 'files' ) as $kind ) {
 		$key = $kind . '_url';
-		if ( ( $old[ $key ] ?? '' ) !== ( $new[ $key ] ?? '' ) ) {
+		if ( ( $before[ $key ] ?? '' ) !== ( $after[ $key ] ?? '' ) ) {
 			unset( $status[ $kind ] );
 		}
 	}

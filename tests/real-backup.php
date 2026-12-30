@@ -1,10 +1,11 @@
 <?php
 /**
- * A real UpdraftPlus backup to an FTP server: wp eval-file real-backup.php <host:port> <password> <expected>
- * "expected" is "push" or "silent". Proves the hook against the installed UpdraftPlus.
+ * A real UpdraftPlus backup to an FTP server: wp eval-file real-backup.php <host:port> <password>
+ * The result is checked by real-result.php in its own process, so that a run which ends
+ * the script early cannot look like a success.
  */
 
-list( $host, $password, $expected ) = $args;
+list( $host, $password ) = $args;
 
 global $updraftplus;
 
@@ -63,17 +64,4 @@ for ( $i = 0; $i < 4; $i++ ) {
 	}
 }
 
-$pushes = (array) get_option( 'kbh_test_pushes', array() );
-$pushes = array_values( array_unique( $pushes ) );
-WP_CLI::log( 'UpdraftPlus ' . $updraftplus->version . ', pushes: ' . count( $pushes ) );
-
-$wanted = 'push' === $expected ? array( 'https://monitor.example.com/api/push/db' ) : array();
-if ( $wanted !== $pushes ) {
-	// Test credentials only, so the log of the run can be shown.
-	$logs = glob( $dir . '/log.*.txt' );
-	foreach ( array_slice( (array) $logs, -1 ) as $log ) {
-		WP_CLI::log( implode( '', array_slice( file( $log ), -60 ) ) );
-	}
-	WP_CLI::error( "expected $expected" );
-}
-WP_CLI::success( "real backup: $expected" );
+WP_CLI::log( 'backup run returned' );

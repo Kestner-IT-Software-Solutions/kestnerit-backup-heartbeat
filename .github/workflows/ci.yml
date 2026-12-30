@@ -90,12 +90,14 @@ jobs:
           python -m pyftpdlib --interface 0.0.0.0 --port 2121 --write --username ci --password ci-only --directory /tmp/ftp > /tmp/ftp.log 2>&1 &
           sleep 2
           wp-env run wordpress bash -c 'mkdir -p /var/www/html/wp-content/updraft && chmod 777 /var/www/html/wp-content/updraft'
-          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" ci-only push
+          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" ci-only
+          wp-env run cli wp eval-file wp-content/kbh-tests/real-result.php push
           ls -l /tmp/ftp
           test -n "$(find /tmp/ftp -name '*-db*' -type f)"
-          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" wrong-password silent
+          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" wrong-password
+          wp-env run cli wp eval-file wp-content/kbh-tests/real-result.php silent
           # The silent run must have failed at the login, not before it.
-          grep -q 'Authentication failed' /tmp/ftp.log
+          grep -q "USER 'ci' failed login" /tmp/ftp.log
       - name: FTP server log
         if: failure()
         run: tail -n 60 /tmp/ftp.log || true

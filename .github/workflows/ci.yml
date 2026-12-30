@@ -60,23 +60,26 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq gettext >/dev/null
       - name: Build
         run: scripts/build.sh
-      - name: Start WordPress with the built plugin and the newest UpdraftPlus
+      - name: Start WordPress with the newest UpdraftPlus
         run: |
           npm install --global @wordpress/env@12.4.1
           cat > .wp-env.json <<'JSON'
           {
             "core": null,
-            "plugins": [
-              "https://downloads.wordpress.org/plugin/updraftplus.zip",
-              "./dist/kestner-backup-heartbeat"
-            ],
+            "plugins": ["https://downloads.wordpress.org/plugin/updraftplus.zip"],
             "mappings": {
+              "wp-content/kbh-dist": "./dist",
               "wp-content/kbh-tests": "./tests",
               "wp-content/mu-plugins/kbh-capture.php": "./tests/capture.php"
             }
           }
           JSON
           wp-env start
+      - name: Install the built ZIP as a website would
+        run: |
+          zip=$(basename dist/*.zip)
+          wp-env run cli wp plugin install "wp-content/kbh-dist/$zip" --activate
+          wp-env run cli wp plugin is-active kestner-backup-heartbeat
       - name: Behaviour
         run: wp-env run cli wp eval-file wp-content/kbh-tests/behaviour.php
       - name: Real backups, successful and failed upload

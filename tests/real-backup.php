@@ -63,6 +63,11 @@ WP_CLI::log( 'UpdraftPlus ' . $updraftplus->version . ', pushes: ' . count( $pus
 
 $wanted = 'push' === $expected ? array( 'https://monitor.example.com/api/push/db' ) : array();
 if ( $wanted !== $pushes ) {
+	// Test credentials only, so the log of the run can be shown.
+	$logs = glob( WP_CONTENT_DIR . '/updraft/log.*.txt' );
+	foreach ( array_slice( (array) $logs, -1 ) as $log ) {
+		WP_CLI::log( implode( '', array_slice( file( $log ), -60 ) ) );
+	}
 	WP_CLI::error( "expected $expected" );
 }
 WP_CLI::success( "real backup: $expected" );

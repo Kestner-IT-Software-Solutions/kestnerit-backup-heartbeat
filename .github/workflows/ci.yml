@@ -25,6 +25,8 @@ jobs:
         run: |
           composer install --no-interaction --no-progress
           vendor/bin/phpcs
+      - name: Tool for the translations
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gettext >/dev/null
       - name: Build
         run: scripts/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -37,6 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tool for the translations
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gettext >/dev/null
       - name: Build
         run: scripts/build.sh
       - uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
@@ -52,6 +56,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+      - name: Tool for the translations
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gettext >/dev/null
       - name: Build
         run: scripts/build.sh
       - name: Start WordPress with the built plugin and the newest UpdraftPlus

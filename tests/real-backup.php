@@ -71,6 +71,9 @@ if ( $wanted !== $pushes ) {
 	foreach ( array_slice( (array) $logs, -1 ) as $log ) {
 		WP_CLI::log( implode( '', array_slice( file( $log ), -60 ) ) );
 	}
+	$method = new ReflectionMethod( $updraftplus, 'boot_backup' );
+	$source = file( $method->getFileName() );
+	WP_CLI::log( 'DIAG ' . implode( 'DIAG ', array_slice( $source, $method->getStartLine() - 1, 110 ) ) );
 	WP_CLI::error( "expected $expected" );
 }
 WP_CLI::success( "real backup: $expected" );

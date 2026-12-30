@@ -28,6 +28,11 @@ function register_settings() {
  * Add the page below "Settings".
  */
 function add_settings_page() {
+	// UpdraftPlus backs up a network from its main site, so only that site has the settings.
+	if ( ! is_main_site() ) {
+		return;
+	}
+
 	add_options_page(
 		__( 'Backup Heartbeat', 'kestner-backup-heartbeat' ),
 		__( 'Backup Heartbeat', 'kestner-backup-heartbeat' ),
@@ -78,6 +83,40 @@ function push_url( $value ) {
 }
 
 /**
+ * Tell the administrator about one kind while saving.
+ *
+ * @param string $kind "db" or "files".
+ * @param string $text Message with "%s" for the kind.
+ * @param string $type "error" or "warning".
+ */
+function saving_notice( $kind, $text, $type = 'error' ) {
+	if ( function_exists( 'add_settings_error' ) ) {
+		add_settings_error( SETTINGS, $kind . '_url', sprintf( $text, kind_label( $kind ) ), $type );
+	}
+}
+
+/**
+ * The last heartbeat of a URL says nothing about the URL that replaced it.
+ *
+ * @param mixed $old Settings before the save.
+ * @param mixed $new Settings after the save.
+ */
+function forget_status( $old, $new ) {
+	$status = get_option( STATUS, array() );
+	if ( ! is_array( $status ) || ! $status ) {
+		return;
+	}
+
+	foreach ( array( 'db', 'files' ) as $kind ) {
+		$key = $kind . '_url';
+		if ( ( $old[ $key ] ?? '' ) !== ( $new[ $key ] ?? '' ) ) {
+			unset( $status[ $kind ] );
+		}
+	}
+	update_option( STATUS, $status, false );
+}
+
+/**
  * Turn the submitted form into the stored settings.
  *
  * An empty field keeps the stored URL. The website address is bound when a URL is
@@ -88,10 +127,12 @@ function push_url( $value ) {
  * @return array<string,string>
  */
 function sanitize( $input ) {
-	$input   = is_array( $input ) ? $input : array();
-	$old     = settings();
-	$new     = $old;
-	$entered = array();
+	$input     = is_array( $input ) ? $input : array();
+	$old       = settings();
+	$new       = $old;
+	$entered   = array();
+	$confirmed = ! empty( $input['bind'] );
+	$moved     = '' !== $old['site'] && current_site() !== $old['site'];
 
 	foreach ( array( 'db', 'files' ) as $kind ) {
 		$key = $kind . '_url';
@@ -107,31 +148,27 @@ function sanitize( $input ) {
 
 		$url = push_url( $value );
 		if ( '' === $url ) {
-			if ( function_exists( 'add_settings_error' ) ) {
-				add_settings_error(
-					SETTINGS,
-					$key,
-					sprintf(
-						/* translators: %s: "Database" or "Files". */
-						__( '%s: only an https URL is accepted. The stored value was not changed.', 'kestner-backup-heartbeat' ),
-						kind_label( $kind )
-					)
-				);
-			}
+			/* translators: %s: "Database" or "Files". */
+			saving_notice( $kind, __( '%s: only an https URL is accepted. This value was not saved.', 'kestner-backup-heartbeat' ) );
 			continue;
 		}
 
 		if ( $url !== $old[ $key ] ) {
 			$entered[] = $kind;
+		} elseif ( $moved && ! $confirmed ) {
+			/* translators: %s: "Database" or "Files". */
+			saving_notice( $kind, __( '%s: this URL is already stored. To use it for this address, the box below has to be ticked.', 'kestner-backup-heartbeat' ) );
 		}
 		$new[ $key ] = $url;
 	}
 
-	$confirmed = ! empty( $input['bind'] );
-
 	// The stored URLs belong to another address (copy or move): keep only what was just entered.
-	if ( $entered && ! $confirmed && '' !== $old['site'] && current_site() !== $old['site'] ) {
+	if ( $entered && ! $confirmed && $moved ) {
 		foreach ( array_diff( array( 'db', 'files' ), $entered ) as $kind ) {
+			if ( '' !== $new[ $kind . '_url' ] ) {
+				/* translators: %s: "Database" or "Files". */
+				saving_notice( $kind, __( '%s: the URL stored for the other website address was removed.', 'kestner-backup-heartbeat' ), 'warning' );
+			}
 			$new[ $kind . '_url' ] = '';
 		}
 	}

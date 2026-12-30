@@ -118,6 +118,36 @@ $notices = call_user_func( $ns . 'notices', call_user_func( $ns . 'settings' ), 
 $check( 'a refused heartbeat is shown', false !== strpos( wp_json_encode( $notices ), 'did not accept' ) );
 $GLOBALS['kbh_code'] = 200;
 
+$save( array( 'db_url' => $db . 'new' ) );
+$status = get_option( 'kestner_backup_heartbeat_status' );
+$check( 'a replaced URL loses the old answer', ! isset( $status['db'] ) );
+$save( array( 'db_url' => $db ) );
+
+// Errors of the push must not carry the URL into a log.
+$broken = function ( $pre, $args, $url ) {
+	return new WP_Error( 'http_request_failed', "cannot reach $url" );
+};
+add_filter( 'pre_http_request', $broken, 20, 3 );
+$run( array( 'db' ) );
+$check( 'a connection error is logged without the URL', array( 'Backup heartbeat (db): no connection' ) === $fake->lines );
+remove_filter( 'pre_http_request', $broken, 20 );
+$throws = function ( $pre, $args, $url ) {
+	throw new RuntimeException( "cannot reach $url" );
+};
+add_filter( 'pre_http_request', $throws, 20, 3 );
+$run( array( 'db' ) );
+$check( 'an exception does not reach UpdraftPlus', array() === $fake->lines );
+remove_filter( 'pre_http_request', $throws, 20 );
+
+// Written past the settings page, as a tool could do it.
+$sanitizers = 'sanitize_option_' . $option;
+$kept       = $GLOBALS['wp_filter'][ $sanitizers ];
+remove_all_filters( $sanitizers );
+update_option( $option, array_merge( get_option( $option ), array( 'db_url' => 'http://monitor.example.com/api/push/db-secret' ) ) );
+$check( 'a stored http URL is not called', array() === $run( array( 'db' ) ) );
+$GLOBALS['wp_filter'][ $sanitizers ] = $kept;
+$save( array( 'db_url' => $db ) );
+
 // Through a filter: the address can be fixed by a constant, as it is in wp-env.
 $copy = function () {
 	return 'https://staging.example.com';
@@ -128,9 +158,13 @@ $notices = call_user_func( $ns . 'notices', call_user_func( $ns . 'settings' ), 
 $check( 'the copy is named on the page', false !== strpos( wp_json_encode( $notices ), 'another website address' ) );
 $stored = $save( array( 'db_url' => '', 'files_url' => '' ) );
 $check( 'saving nothing on a copy does not bind it', array() === $run( array( 'db' ) ) );
+$save( array( 'db_url' => $db ) );
+$check( 'entering the stored URL again does not bind a copy', array() === $run( array( 'db' ) ) );
+$check( 'and the page says why', false !== strpos( wp_json_encode( get_settings_errors( $option ) ), 'already stored' ) );
 $other  = 'https://monitor.example.com/api/push/copy-secret';
 $stored = $save( array( 'db_url' => $other ) );
 $check( 'a new URL on a copy drops the other stored URL', $other === $stored['db_url'] && '' === $stored['files_url'] );
+$check( 'and the page says so', false !== strpos( wp_json_encode( get_settings_errors( $option ) ), 'was removed' ) );
 remove_filter( 'option_home', $copy, 100 );
 $check( 'the original address no longer matches', array() === $run( array( 'db' ) ) );
 $stored = $save( array( 'bind' => '1' ) );
@@ -174,6 +208,12 @@ $check( 'a newer release is offered', is_array( $result ) && '9.9.9' === $result
 $check( 'other plugins are left alone', false === $offer( $release, 'other/other.php' ) );
 $check( 'a package from elsewhere is refused', false === $offer( array_merge( $release, array( 'package' => 'https://example.com/x.zip' ) ), $plugin ) );
 $check( 'a package path that leaves the repository is refused', false === $offer( array_merge( $release, array( 'package' => 'https://github.com/Kestner-IT-Software-Solutions/kestnerit-backup-heartbeat/releases/download/../../x.zip' ) ), $plugin ) );
+$elsewhere = str_replace( 'Kestner-IT-Software-Solutions', 'someone-else', $release['package'] );
+$check( 'a package of another repository is refused', false === $offer( array_merge( $release, array( 'package' => $elsewhere ) ), $plugin ) );
+$check( 'a version that does not match its package is refused', false === $offer( array_merge( $release, array( 'version' => '10.0.0' ) ), $plugin ) );
+$offer( $release, $plugin );
+$info = apply_filters( 'plugins_api', false, 'plugin_information', (object) array( 'slug' => 'kestner-backup-heartbeat' ) );
+$check( 'the details of the plugin are answered here', is_object( $info ) && '9.9.9' === $info->version );
 delete_site_transient( 'kestner_backup_heartbeat_release' );
 $check( 'automatic update is off', false === apply_filters( 'auto_update_plugin', true, (object) array( 'plugin' => $plugin ) ) );
 

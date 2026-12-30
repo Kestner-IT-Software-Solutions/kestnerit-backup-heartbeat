@@ -79,7 +79,7 @@ jobs:
           wp-env start
       - name: Behaviour
         run: wp-env run cli wp eval-file wp-content/kbh-tests/behaviour.php
-      - name: Real backup, successful and failed upload
+      - name: Real backups, successful and failed upload
         run: |
           pip install --quiet pyftpdlib==2.0.1
           mkdir -p /tmp/ftp && chmod 777 /tmp/ftp
@@ -90,19 +90,29 @@ jobs:
           python -m pyftpdlib --interface 0.0.0.0 --port 2121 --write --username ci --password ci-only --directory /tmp/ftp > /tmp/ftp.log 2>&1 &
           sleep 2
           wp-env run wordpress bash -c 'mkdir -p /var/www/html/wp-content/updraft && chmod 777 /var/www/html/wp-content/updraft'
-          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" ci-only
-          wp-env run cli wp eval-file wp-content/kbh-tests/real-result.php push
-          ls -l /tmp/ftp
+          run_wp() { wp-env run cli wp eval-file "wp-content/kbh-tests/$1" "${@:2}"; }
+          run_wp real-backup.php "$gateway:2121" ci-only db
+          run_wp real-result.php push db
           test -n "$(find /tmp/ftp -name '*-db*' -type f)"
-          wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" wrong-password
-          wp-env run cli wp eval-file wp-content/kbh-tests/real-result.php silent
-          # The silent run must have failed at the login, not before it.
-          grep -q "USER 'ci' failed login" /tmp/ftp.log
+          run_wp real-backup.php "$gateway:2121" ci-only files
+          run_wp real-result.php push files
+          test -n "$(find /tmp/ftp -name '*-plugins*' -type f)"
+          run_wp real-backup.php "$gateway:2121" wrong-password db
+          # UpdraftPlus refuses a retry within 30 seconds of the last sign of life.
+          sleep 40
+          run_wp real-resume.php
+          run_wp real-result.php silent db
+          test "$(grep -c "USER 'ci' failed login" /tmp/ftp.log)" -ge 2
       - name: FTP server log
         if: failure()
         run: tail -n 60 /tmp/ftp.log || true
       - name: Uninstall removes the stored options
         run: wp-env run cli wp eval-file wp-content/kbh-tests/uninstall.php
+      - name: Uninstall on a multisite removes the options of every site
+        run: |
+          wp-env run cli wp core multisite-convert
+          wp-env run cli wp site create --slug=second
+          wp-env run cli wp eval-file wp-content/kbh-tests/uninstall.php
 
   # A weekly run that fails or no longer happens must be noticed.
   weekly-heartbeat:
@@ -121,4 +131,6 @@ jobs:
           fi
           status=up
           [ "$FAILED" = "true" ] && status=down
-          curl --silent --show-error --fail --max-time 30 --output /dev/null "${PUSH_URL%%\?*}?status=$status&msg=weekly-test"
+          # No error output: curl would print the host, and only the whole secret is masked.
+          curl --silent --fail --max-time 30 --output /dev/null "${PUSH_URL%%\?*}?status=$status&msg=weekly-test" 2>/dev/null ||
+            { echo "::error::the push to the monitoring failed"; exit 1; }

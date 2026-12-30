@@ -10,8 +10,8 @@ successful backup to a remote storage, the website calls a push URL of your
 monitoring. When the call stays away, the monitoring raises the alarm.
 
 It is meant for people who run WordPress websites for others and already use a
-monitoring with push (heartbeat) monitors. It is built and tested with
-[Uptime Kuma](https://github.com/louislam/uptime-kuma). Another service that
+monitoring with push (heartbeat) monitors. It is designed for the push monitors
+of [Uptime Kuma](https://github.com/louislam/uptime-kuma). Another service that
 accepts a plain `https` request should work, but is not tested.
 
 No warranty and no promised support (GPL-2.0-or-later). Not affiliated with
@@ -36,6 +36,9 @@ UpdraftPlus or Uptime Kuma.
 4. Run one database backup and one files backup with remote storage. The page
    shows both heartbeats and the monitors turn up.
 
+In a multisite network the settings are on the main site, from which UpdraftPlus
+backs up the network.
+
 A push monitor is down until its first call. Connect its notifications after
 the first heartbeat, or set it up together with the first backup.
 
@@ -55,6 +58,11 @@ A heartbeat is sent only when all of this holds:
 - **Incremental runs.** A run without changed files ends without any upload, and
   daily increments would hide a failing full backup. With weekly full files
   backups, the files monitor is therefore weekly.
+- **Which files.** Any file part counts (plugins, themes, uploads, others, ...).
+  A job that backs up only one of them keeps the files monitor up.
+- **The plugin trusts the record of UpdraftPlus.** It does not look at the remote
+  storage. A local backup file that disappears between a failed upload and the
+  retry can be skipped by UpdraftPlus without an error.
 - UpdraftPlus does not carry errors over to a resumed attempt. An error in an
   earlier attempt followed by a clean resumption can count as success. Keep the
   UpdraftPlus error e-mail as second signal.
@@ -70,9 +78,11 @@ A heartbeat is sent only when all of this holds:
   can fake the heartbeat of that website, nothing else.
 - The settings are bound to the website address, so a staging copy with another
   address sends nothing.
-- Updates come from the releases of this repository, are built by CI, and are
-  never installed automatically. If MainWP or a similar tool manages updates, do
-  not add this plugin to its automatic updates.
+- Updates come from the releases of this repository and are built by CI.
+  Published releases cannot be changed. WordPress never installs them
+  automatically; other tools still can, so keep this plugin out of the automatic
+  updates of MainWP or `wp plugin update --all` jobs.
+- The update check asks GitHub and does not send the website address.
 - Report a vulnerability through [private reporting](SECURITY.md), not in an
   issue.
 
@@ -98,8 +108,8 @@ page says so.
 ## Tested with new versions
 
 Every week CI installs the newest WordPress and the newest free UpdraftPlus and
-runs the behaviour tests and a real backup to an FTP server, once successful and
-once with a failing upload. `Tested up to` is raised only after such a run.
+runs the behaviour tests and real backups to an FTP server: database and files
+successfully, and a failing upload including its retry. `Tested up to` is raised only after such a run.
 UpdraftPlus Premium cannot be part of public CI; after larger Premium updates,
 check a real website.
 

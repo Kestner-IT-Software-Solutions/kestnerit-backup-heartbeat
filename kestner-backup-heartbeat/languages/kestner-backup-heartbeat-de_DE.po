@@ -24,8 +24,19 @@ msgid "Settings"
 msgstr "Einstellungen"
 
 #, php-format
-msgid "%s: only an https URL is accepted. The stored value was not changed."
-msgstr "%s: Es wird nur eine https-Adresse angenommen. Der gespeicherte Wert wurde nicht geändert."
+msgid "%s: only an https URL is accepted. This value was not saved."
+msgstr "%s: Es wird nur eine https-Adresse angenommen. Dieser Wert wurde nicht gespeichert."
+
+#, php-format
+msgid "%s: this URL is already stored. To use it for this address, the box below has to be ticked."
+msgstr "%s: Diese URL ist bereits gespeichert. Damit sie für diese Adresse gilt, muss das Kästchen unten angehakt werden."
+
+#, php-format
+msgid "%s: the URL stored for the other website address was removed."
+msgstr "%s: Die für die andere Website-Adresse gespeicherte URL wurde entfernt."
+
+msgid "Changes are listed with each release:"
+msgstr "Die Änderungen stehen beim jeweiligen Release:"
 
 msgid "UpdraftPlus is not active. Nothing can be reported."
 msgstr "UpdraftPlus ist nicht aktiv. Es kann nichts gemeldet werden."

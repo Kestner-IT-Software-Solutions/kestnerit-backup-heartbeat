@@ -1,11 +1,11 @@
 <?php
 /**
- * A real UpdraftPlus backup to an FTP server: wp eval-file real-backup.php <host:port> <password>
+ * A real UpdraftPlus backup to an FTP server: wp eval-file real-backup.php <host:port> <password> <db|files>
  * The result is checked by real-result.php in its own process, so that a run which ends
  * the script early cannot look like a success.
  */
 
-list( $host, $password ) = $args;
+list( $host, $password, $kind ) = $args;
 
 global $updraftplus;
 
@@ -44,24 +44,5 @@ delete_option( 'kbh_test_pushes' );
 define( 'UPDRAFTPLUS_FOLLOWUPS_ALLOWED', true );
 
 // Integers, as for "Backup Now": booleans would mean a scheduled run.
-$updraftplus->boot_backup( 0, 1 );
-
-$dir = $updraftplus->backups_dir_location();
-
-// Give a failed upload its retries: run the resumptions UpdraftPlus scheduled.
-for ( $i = 0; $i < 4; $i++ ) {
-	$events = array();
-	foreach ( (array) _get_cron_array() as $time => $hooks ) {
-		if ( isset( $hooks['updraft_backup_resume'] ) ) {
-			foreach ( $hooks['updraft_backup_resume'] as $event ) {
-				$events[] = array( $time, $event['args'] );
-			}
-		}
-	}
-	foreach ( $events as $event ) {
-		wp_unschedule_event( $event[0], 'updraft_backup_resume', $event[1] );
-		do_action_ref_array( 'updraft_backup_resume', $event[1] );
-	}
-}
-
+$updraftplus->boot_backup( 'files' === $kind ? 1 : 0, 'db' === $kind ? 1 : 0 );
 WP_CLI::log( 'backup run returned' );

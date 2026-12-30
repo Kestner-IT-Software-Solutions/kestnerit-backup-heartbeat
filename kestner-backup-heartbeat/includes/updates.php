@@ -26,8 +26,10 @@ function parse_release( $body ) {
 		$release[ $key ] = isset( $data[ $key ] ) && is_string( $data[ $key ] ) ? $data[ $key ] : '';
 	}
 
-	$package = '#^' . preg_quote( 'https://github.com/' . REPOSITORY . '/releases/download/', '#' ) . 'v[0-9]+\.[0-9]+\.[0-9]+/' . preg_quote( SLUG, '#' ) . '-[0-9]+\.[0-9]+\.[0-9]+\.zip$#';
-	if ( ! preg_match( '/^[0-9]+\.[0-9]+\.[0-9]+$/', $release['version'] ) || ! preg_match( $package, $release['package'] ) ) {
+	// Version, tag and file name have to agree, or an old package could pose as a new release.
+	$version = $release['version'];
+	$package = 'https://github.com/' . REPOSITORY . '/releases/download/v' . $version . '/' . SLUG . '-' . $version . '.zip';
+	if ( ! preg_match( '/^[0-9]+\.[0-9]+\.[0-9]+\z/', $version ) || $package !== $release['package'] ) {
 		return array();
 	}
 
@@ -45,7 +47,14 @@ function latest_release() {
 		return is_array( $cached ) ? $cached : array();
 	}
 
-	$response = wp_remote_get( 'https://github.com/' . REPOSITORY . '/releases/latest/download/update.json', array( 'timeout' => 5 ) );
+	// A fixed user agent: the default one of WordPress names the website.
+	$response = wp_remote_get(
+		'https://github.com/' . REPOSITORY . '/releases/latest/download/update.json',
+		array(
+			'timeout'    => 5,
+			'user-agent' => SLUG,
+		)
+	);
 	$release  = array();
 	if ( 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
 		$release = parse_release( wp_remote_retrieve_body( $response ) );
@@ -87,7 +96,39 @@ function check_for_update( $update, $plugin_data, $plugin_file ) {
 }
 
 /**
- * This plugin is never updated automatically.
+ * Answer "View details" here, or WordPress would ask wordpress.org about this slug.
+ *
+ * @param mixed  $result Value of earlier filters.
+ * @param string $action Requested action.
+ * @param object $args   Request.
+ * @return mixed
+ */
+function plugin_information( $result, $action, $args ) {
+	if ( 'plugin_information' !== $action || ! isset( $args->slug ) || SLUG !== $args->slug ) {
+		return $result;
+	}
+
+	$release = latest_release();
+	$home    = 'https://github.com/' . REPOSITORY;
+
+	return (object) array(
+		'name'     => 'Kestner.IT Backup Heartbeat',
+		'slug'     => SLUG,
+		'version'  => $release ? $release['version'] : get_file_data( PLUGIN_FILE, array( 'version' => 'Version' ) )['version'],
+		'author'   => 'Kestner.IT',
+		'homepage' => $home,
+		'sections' => array(
+			'description' => sprintf(
+				'<p>%1$s <a href="%2$s">%2$s</a></p>',
+				esc_html__( 'Changes are listed with each release:', 'kestner-backup-heartbeat' ),
+				esc_url( $home . '/releases' )
+			),
+		),
+	);
+}
+
+/**
+ * WordPress never updates this plugin automatically.
  *
  * @param mixed $update Value of earlier filters.
  * @param mixed $item   Update offer.

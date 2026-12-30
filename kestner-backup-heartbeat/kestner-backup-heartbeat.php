@@ -46,6 +46,8 @@ add_filter( 'updraftplus_save_last_backup', __NAMESPACE__ . '\\report', 20 );
 add_action( 'admin_init', __NAMESPACE__ . '\\register_settings' );
 add_action( 'admin_menu', __NAMESPACE__ . '\\add_settings_page' );
 add_filter( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), __NAMESPACE__ . '\\action_links' );
+add_action( 'update_option_' . SETTINGS, __NAMESPACE__ . '\\forget_status', 10, 2 );
 add_filter( 'update_plugins_github.com', __NAMESPACE__ . '\\check_for_update', 10, 3 );
+add_filter( 'plugins_api', __NAMESPACE__ . '\\plugin_information', 10, 3 );
 add_filter( 'auto_update_plugin', __NAMESPACE__ . '\\no_auto_update', 100, 2 );
 add_filter( 'plugin_auto_update_setting_html', __NAMESPACE__ . '\\auto_update_text', 10, 2 );

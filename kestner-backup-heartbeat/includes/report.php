@@ -165,6 +165,12 @@ function report( $last_backup ) {
 				continue;
 			}
 
+			// Checked again here: a value can be written without passing the settings page.
+			if ( 'https' !== wp_parse_url( $url, PHP_URL_SCHEME ) ) {
+				$updraftplus->log( "Backup heartbeat ($kind): not sent, the stored URL is not https" );
+				continue;
+			}
+
 			$code = push( $url );
 			$updraftplus->log( "Backup heartbeat ($kind): " . ( $code ? "HTTP $code" : 'no connection' ) );
 			record( $kind, $code );

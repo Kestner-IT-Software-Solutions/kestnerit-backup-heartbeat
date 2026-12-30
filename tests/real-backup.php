@@ -39,6 +39,7 @@ update_option(
 );
 delete_option( 'kbh_test_pushes' );
 
+UpdraftPlus_Options::update_updraft_option( 'updraft_debug_mode', 1 );
 $started = $updraftplus->boot_backup( false, true );
 
 $dir = $updraftplus->backups_dir_location();
@@ -71,9 +72,11 @@ if ( $wanted !== $pushes ) {
 	foreach ( array_slice( (array) $logs, -1 ) as $log ) {
 		WP_CLI::log( implode( '', array_slice( file( $log ), -60 ) ) );
 	}
-	$method = new ReflectionMethod( $updraftplus, 'boot_backup' );
-	$source = file( $method->getFileName() );
-	WP_CLI::log( 'DIAG ' . implode( 'DIAG ', array_slice( $source, $method->getStartLine() + 108, 120 ) ) );
+	WP_CLI::log( 'DIAG logfile=' . wp_json_encode( basename( (string) $updraftplus->logfile_name ) ) . ' exists=' . ( is_file( (string) $updraftplus->logfile_name ) ? 'yes' : 'no' ) );
+	WP_CLI::log( 'DIAG errors=' . wp_json_encode( $updraftplus->errors ) );
+	WP_CLI::log( 'DIAG files=' . wp_json_encode( array_map( 'basename', (array) glob( $dir . '/*' ) ) ) );
+	WP_CLI::log( 'DIAG cron=' . wp_json_encode( array_map( 'array_keys', (array) _get_cron_array() ) ) );
+	WP_CLI::log( 'DIAG job=' . wp_json_encode( $updraftplus->jobdata_getarray( $updraftplus->nonce ) ) );
 	WP_CLI::error( "expected $expected" );
 }
 WP_CLI::success( "real backup: $expected" );

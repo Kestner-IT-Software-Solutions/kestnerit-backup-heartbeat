@@ -94,18 +94,13 @@ jobs:
           ls -l /tmp/ftp
           test -n "$(find /tmp/ftp -name '*-db*' -type f)"
           wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" wrong-password silent
+          # The silent run must have failed at the login, not before it.
+          grep -q 'Authentication failed' /tmp/ftp.log
       - name: FTP server log
         if: failure()
         run: tail -n 60 /tmp/ftp.log || true
       - name: Uninstall removes the stored options
-        run: |
-          wp-env run cli wp plugin uninstall kestner-backup-heartbeat --deactivate
-          for option in kestner_backup_heartbeat_settings kestner_backup_heartbeat_status; do
-            if wp-env run cli wp option get "$option"; then
-              echo "::error::$option is still stored"
-              exit 1
-            fi
-          done
+        run: wp-env run cli wp eval-file wp-content/kbh-tests/uninstall.php
 
   # A weekly run that fails or no longer happens must be noticed.
   weekly-heartbeat:

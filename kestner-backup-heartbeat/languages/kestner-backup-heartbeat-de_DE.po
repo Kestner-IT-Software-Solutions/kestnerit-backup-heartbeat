@@ -1,0 +1,96 @@
+# German translation. Also built as de_DE_formal, so no sentence addresses the reader.
+msgid ""
+msgstr ""
+"Project-Id-Version: kestner-backup-heartbeat 2.0.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de_DE\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Calls a monitoring push URL after a successful UpdraftPlus backup, separately for database and files."
+msgstr "Ruft nach einem erfolgreichen UpdraftPlus-Backup eine Push-URL der Überwachung auf, getrennt für Datenbank und Dateien."
+
+msgid "Database"
+msgstr "Datenbank"
+
+msgid "Files"
+msgstr "Dateien"
+
+msgid "Backup Heartbeat"
+msgstr "Backup Heartbeat"
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+#, php-format
+msgid "%s: only an https URL is accepted. This value was not saved."
+msgstr "%s: Es wird nur eine https-Adresse angenommen. Dieser Wert wurde nicht gespeichert."
+
+#, php-format
+msgid "%s: this URL is already stored. To use it for this address, the box below has to be ticked."
+msgstr "%s: Diese URL ist bereits gespeichert. Damit sie für diese Adresse gilt, muss das Kästchen unten angehakt werden."
+
+#, php-format
+msgid "%s: the URL stored for the other website address was removed."
+msgstr "%s: Die für die andere Website-Adresse gespeicherte URL wurde entfernt."
+
+msgid "Changes are listed with each release:"
+msgstr "Die Änderungen stehen beim jeweiligen Release:"
+
+msgid "UpdraftPlus is not active. Nothing can be reported."
+msgstr "UpdraftPlus ist nicht aktiv. Es kann nichts gemeldet werden."
+
+msgid "The earlier must-use version is still installed. Delete wp-content/mu-plugins/kestner-backup-heartbeat.php and its lines in wp-config.php."
+msgstr "Die frühere Must-Use-Version ist noch installiert. wp-content/mu-plugins/kestner-backup-heartbeat.php und die zugehörigen Zeilen in wp-config.php müssen entfernt werden."
+
+msgid "The push URLs were saved for another website address (copy or move). Nothing is sent until this is confirmed below."
+msgstr "Die Push-URLs wurden für eine andere Website-Adresse gespeichert (Kopie oder Umzug). Bis zur Bestätigung unten wird nichts gesendet."
+
+#, php-format
+msgid "%s: no push URL is stored, so these backups are not reported."
+msgstr "%s: Es ist keine Push-URL gespeichert, diese Backups werden nicht gemeldet."
+
+#, php-format
+msgid "%s: the monitoring did not accept the last heartbeat."
+msgstr "%s: Die Überwachung hat die letzte Meldung nicht angenommen."
+
+msgid "Stored. Leave empty to keep it."
+msgstr "Gespeichert. Leer lassen, um sie zu behalten."
+
+#, php-format
+msgid "Push URL: %s"
+msgstr "Push-URL: %s"
+
+msgid "Remove the stored URL"
+msgstr "Gespeicherte URL entfernen"
+
+msgid "After each successful UpdraftPlus backup to a remote storage, this website calls a push URL of your monitoring. When the call stays away, the monitoring raises the alarm. Incremental runs, backups before updates, and local backups are not reported."
+msgstr "Nach jedem erfolgreichen UpdraftPlus-Backup auf einen externen Speicher ruft diese Website eine Push-URL der Überwachung auf. Bleibt der Aufruf aus, schlägt die Überwachung Alarm. Inkrementelle Läufe, Backups vor Updates und rein lokale Backups werden nicht gemeldet."
+
+msgid "Website address"
+msgstr "Website-Adresse"
+
+msgid "This website is the one that should report with the stored URLs."
+msgstr "Diese Website soll mit den gespeicherten URLs melden."
+
+msgid "Last heartbeat"
+msgstr "Letzte Meldung"
+
+msgid "Backup"
+msgstr "Backup"
+
+msgid "Time"
+msgstr "Zeit"
+
+msgid "Answer"
+msgstr "Antwort"
+
+msgid "No connection"
+msgstr "Keine Verbindung"
+
+msgid "Never"
+msgstr "Noch nie"
+
+msgid "Updates are started by hand"
+msgstr "Updates werden von Hand gestartet"

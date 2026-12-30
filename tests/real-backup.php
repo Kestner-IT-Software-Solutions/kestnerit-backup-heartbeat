@@ -39,7 +39,10 @@ update_option(
 );
 delete_option( 'kbh_test_pushes' );
 
-$updraftplus->boot_backup( false, true );
+$started = $updraftplus->boot_backup( false, true );
+
+$dir = $updraftplus->backups_dir_location();
+WP_CLI::log( 'start returned ' . wp_json_encode( $started ) . ', backup folder writable: ' . ( wp_is_writable( $dir ) ? 'yes' : 'no' ) . ', logs: ' . count( (array) glob( $dir . '/log.*.txt' ) ) );
 
 // Give a failed upload its retries: run the resumptions UpdraftPlus scheduled.
 for ( $i = 0; $i < 4; $i++ ) {
@@ -64,7 +67,7 @@ WP_CLI::log( 'UpdraftPlus ' . $updraftplus->version . ', pushes: ' . count( $pus
 $wanted = 'push' === $expected ? array( 'https://monitor.example.com/api/push/db' ) : array();
 if ( $wanted !== $pushes ) {
 	// Test credentials only, so the log of the run can be shown.
-	$logs = glob( WP_CONTENT_DIR . '/updraft/log.*.txt' );
+	$logs = glob( $dir . '/log.*.txt' );
 	foreach ( array_slice( (array) $logs, -1 ) as $log ) {
 		WP_CLI::log( implode( '', array_slice( file( $log ), -60 ) ) );
 	}

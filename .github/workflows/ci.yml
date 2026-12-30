@@ -87,6 +87,7 @@ jobs:
           [ -n "$gateway" ] || gateway=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$(docker ps --filter name=wordpress --format '{{.ID}}' | head -1)")
           python -m pyftpdlib --interface 0.0.0.0 --port 2121 --write --username ci --password ci-only --directory /tmp/ftp > /tmp/ftp.log 2>&1 &
           sleep 2
+          wp-env run wordpress bash -c 'mkdir -p /var/www/html/wp-content/updraft && chmod 777 /var/www/html/wp-content/updraft'
           wp-env run cli wp eval-file wp-content/kbh-tests/real-backup.php "$gateway:2121" ci-only push
           ls -l /tmp/ftp
           test -n "$(find /tmp/ftp -name '*-db*' -type f)"
